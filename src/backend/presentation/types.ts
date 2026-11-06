@@ -1,4 +1,4 @@
-import type { CityPairMatch } from "../utils/matchCityPair"
+import type { CityPairMatch } from "../utils/citySet"
 
 export interface StatWithDelta {
 	value: number | null

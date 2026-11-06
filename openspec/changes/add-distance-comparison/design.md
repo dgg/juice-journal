@@ -19,19 +19,20 @@ The stats page renders a `totalDistance` hero card via `StatsSummaryGrid` → `S
 
 ## Decisions
 
-### D1: Static, code-resident dataset (not a database table)
-**Choice:** `src/backend/utils/cityPairs.ts` — a generated typed TS module exporting `europe` and `america` arrays of `{ a, b, distanceKm, countryA, countryB }` (clean: no verification field on the runtime data), plus a pure `matchCityPair(D, pairs)` function in `src/backend/utils/matchCityPair.ts`. The dataset is complete and clean at commit time; it is built by the generation step `scripts/city-pairs/generate.ts` (see D5), not hand-edited per pair.
+### D1: Domain model — `City` class + `CitySet` over a static, code-resident dataset
+**Choice:** `src/backend/utils/city.ts` defines `City { name, country; flag() }`. `src/backend/utils/cityPairs.ts` (committed data) instantiates each city once and exports `europeanCities`, `americanCities`, and edges (`[City, City, number][]`) that reference the instances — no name/country duplication in edges. `src/backend/utils/citySet.ts` defines `CitySet`, which assembles the edges and exposes `search(distanceKm): CityPairMatch | null`, plus a module singleton `citySet` spanning both continents.
 **Alternatives considered:**
 - *DB table + migration + seed, proximity search in SQL.* Moves the nearest-neighbor scan into the DB but leaves the one-way-first / round-trip-fallback / threshold / inaccurate-flag logic in app code anyway, because those are multi-step conditional rules, not a pure `ORDER BY abs(d - D)`. Adds a schema change (human-review gated per AGENTS.md) and an extra query in the stats hot path, for a dataset of tens of pairs that scans sub-millisecond in memory. Rejected.
+- *Flat `{ a, b, distanceKm, countryA, countryB }[]` pairs + a pure `matchCityPair(D, pairs)` function (the first implementation).* Worked, but duplicated each city's country on every edge (~3,352 literals for 82 cities) and repeated names per edge. Rejected in favour of the normalized City/CitySet model.
 - *External JSON file loaded at runtime.* Same data, worse type safety and an extra I/O path. Rejected.
 
-**Rationale:** the dataset is small, stable, and pure data; the selection logic is bespoke. Code-resident keeps it diff-reviewable and avoids the schema-change gate.
+**Rationale:** stores each city once, gives `City` a home for behavior (`flag()`), and keeps the search encapsulated behind one `CitySet.search` entry point. The `CitySet` constructor asserts unique city names because edges hold object references (identity matters).
 
-### D2: Two datasets (`europe`, `america`), no transcontinental pairs
-**Choice:** Match within one dataset only. The active dataset is fixed (initial implementation: `europe`, since the user commutes in Greece); selection of which dataset to use is a curation concern, not a per-request parameter.
+### D2: Two continents as data, one CitySet; no transcontinental edges
+**Choice:** Cities and edges are grouped by continent (`europeanCities`/`europeanEdges`, `americanCities`/`americanEdges`), and the singleton `citySet` assembles both. Edges only ever connect cities of the same continent, so no transcontinental journey can be produced even though search spans the full set.
 **Alternatives considered:**
-- *One global dataset.* Produces transcontinental matches ("Athens → New York") that are not relatable as a single drive. Rejected by the user.
-- *Auto-select dataset by trip origin.* No trip-geography data exists in the schema; would require a new field. Out of scope.
+- *One undifferentiated global pool with cross-continent edges.* Produces transcontinental matches ("Athens → New York") that are not relatable as a single drive. Rejected by the user.
+- *Per-continent `CitySet` instances + a pick-best wrapper.* Equivalent results, but forces the caller to coordinate two sets; a single set spanning both keeps the stats integration a single `.search(D)` call.
 
 ### D3: n = 1, one-way first, round-trip fallback, minimize absolute error
 **Choice:** For `D`, scan all pairs; the one-way candidate is the pair minimizing `|D − d|`; the round-trip candidate is the pair minimizing `|D − 2d|`. Prefer the one-way candidate when it is within threshold; otherwise use the round-trip candidate if it is within threshold; otherwise return the nearer of the two, flagged inaccurate.
@@ -43,20 +44,14 @@ The stats page renders a `totalDistance` hero card via `StatsSummaryGrid` → `S
 - *Magnitude-dependent thresholds (e.g. tighter for small D, looser for large D).* The dataset is dense at common driving distances (200–600 km) and sparse at the extremes; a relative threshold already self-adjusts to that density. Tuning around a problem the dataset solves adds complexity for no gain. Rejected.
 - *Suppress when over threshold.* Rejected by the user: "closest is better than nothing"; surface it as approximate instead.
 
-### D5: Complete dataset built at generation time; gap-fill recorded in a generation-time report
-**Choice:** The dataset is built by a generation step (`scripts/city-pairs/generate.ts`), not hand-edited per pair:
-1. Seed pairs from the driving-distance inputs in issue #4: the Engineering ToolBox matrix + the EuroDrive form (EuroDrive-only cities) for `europe`, and the Mapcrow table for `america`.
-2. For every EuroDrive-only city ↔ toolbox-city pair (uncovered by either matrix), compute the distance by haversine from geocoded coordinates.
-3. Emit a **generation-time verification report** (`scripts/city-pairs/VERIFICATION.md` — beside the generation step, not in `src/`, not shipped to runtime) listing each calculated pair, the method, and the cities, for a human to double-check before release.
-4. Commit the clean `src/backend/utils/cityPairs.ts` (no verification field on any pair).
-
-The matcher treats all pairs identically — the report is a curation/review artifact, not a runtime behavior. The verification flag never reaches the runtime dataset.
+### D5: Dataset curation and calculated fills
+**Choice:** The committed `src/backend/utils/cityPairs.ts` is curated from the issue #4 sources: the Engineering ToolBox matrix + the EuroDrive form (EuroDrive-only cities) for Europe, and the Mapcrow table for America. EuroDrive-only ↔ toolbox distances (uncovered by either matrix) were computed by haversine from geocoded coordinates during curation, and the calculated values are flagged for human review before release. The committed dataset carries no verification field. The generation pipeline and its report are not retained in the repository; the data file is the source of truth.
 
 **Alternatives considered:**
-- *Verification flag on each calculated pair in `src/backend/utils/cityPairs.ts`.* Pollutes the runtime data with a curation concern; every pair then carries an unused-at-runtime field. Rejected by the user.
-- *No gap-fill at all.* Leaves uncovered bands (e.g. 1500–2500 km) producing only `inaccurate` matches on real monthly/yearly totals. Rejected — coverage should be continuous; the report is how the human keeps it honest.
+- *Verification flag on each calculated pair in `cityPairs.ts`.* Pollutes the runtime data with a curation concern; every edge then carries an unused-at-runtime field. Rejected by the user.
+- *No gap-fill at all.* Leaves uncovered bands producing only `inaccurate` matches on real monthly/yearly totals. Rejected — coverage should be continuous.
 
-**Rationale:** keeps coverage continuous and the runtime data clean, while making human review of external-source fills explicit and auditable.
+**Rationale:** keeps the runtime data clean and normalized, while the calculated fills remain a curation concern reviewed before release.
 
 ### D6: Emoji flags (no flag-pack dependency)
 **Choice:** Render each country flag as the regional-indicator emoji pair (e.g. `🇬🇷`). Native on macOS and Android (the stated targets); no library, no CDN, no new dependency.
@@ -82,15 +77,15 @@ The matcher treats all pairs identically — the report is a curation/review art
 
 ## Migration Plan
 
-1. Generate `src/backend/utils/cityPairs.ts` via `scripts/city-pairs/generate.ts` (datasets + `matchCityPair` util) with unit tests.
-2. Extend the `StatsView` `totalDistance` view field with the match result (`{ journey, inaccurate }` or `null`).
-3. Compute the match inside `computeStatsView` when `currentStats.totalDistance` is non-null and the period has trips; pass `null` otherwise.
-4. Render the sub-line in `StatCard` for hero distance cards only; add the `app.css` treatment.
-5. Verify with `bun test`, `bun check`, and `docker build .`.
+1. Add `src/backend/utils/city.ts` (City class) and the curated `src/backend/utils/cityPairs.ts` (cities + edges referencing the instances).
+2. Add `src/backend/utils/citySet.ts` (CitySet + `citySet` singleton) with unit tests.
+3. Extend the `StatsView` `totalDistance` view field with the match result (`CityPairMatch | null`).
+4. Compute `citySet.search(...)` inside `computeStatsView` when `currentStats.totalDistance` is non-null and the period has trips; pass `null` otherwise.
+5. Render the sub-line in `StatCard` for hero distance cards only, using `City.flag()` for flags; add the `app.css` treatment.
+6. Verify with `bun test`, `bun check`, and `docker build .`.
 
-**Rollback:** revert the `StatCard` sub-line and the `computeStatsView` match attachment; the dataset and util become inert dead code — remove in a follow-up cleanup. No migration to reverse.
+**Rollback:** revert the `StatCard` sub-line and the `computeStatsView` match attachment; `city.ts`, `cityPairs.ts`, and `citySet.ts` become inert dead code — remove in a follow-up cleanup. No migration to reverse.
 
 ## Open Questions
 
-- **Dataset selection policy.** Initial implementation hard-codes `europe` as the active dataset (the user commutes in Greece). Whether/how the active dataset is chosen (fixed config? per-vehicle? inferred later?) is deferred — it does not affect the matching algorithm, the spec, or the task breakdown, and there is no trip-geography field to infer from today.
-- **Verification pass timing.** Whether the AI-agent dataset-verification pass runs as a task in this change or as a separate follow-up is deferred to the apply phase; the `needsVerification` flag is the artifact either way.
+None — a single `citySet` spanning both continents resolves dataset selection, and the calculated fills were reviewed during curation.

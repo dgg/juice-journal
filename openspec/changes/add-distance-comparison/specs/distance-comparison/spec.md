@@ -8,7 +8,7 @@ Translate an aggregate trip distance into a single relatable city-pair journey (
 
 ### Requirement: Two static city-pair datasets, no transcontinental pairs
 
-The system SHALL provide a static city-pair dataset, resident in source, split into exactly two named datasets: `europe` and `america`. Each pair entry SHALL carry city A, city B, the one-way driving distance between them in kilometers, and the ISO-3166 alpha-2 country code for each city. No pair entry SHALL carry a verification field — the runtime dataset is clean. No pair SHALL span both datasets (no transcontinental route), so matching MAY consider all pairs from both datasets and the selected pair is always intra-continental.
+The system SHALL provide a static city-pair dataset, resident in source, grouped into exactly two continents: European and American. Each city SHALL be defined once with its name and ISO-3166 alpha-2 country code. Each distance edge SHALL reference two cities and carry the one-way driving distance between them in kilometers. No edge SHALL connect a city of one continent to a city of the other (no transcontinental route). City entries SHALL carry no verification field — the runtime data is clean. Matching MAY consider all edges from both continents, and the selected journey is always intra-continental.
 
 #### Scenario: Datasets are disjoint by continent
 - **GIVEN** the `europe` and `america` datasets
@@ -48,20 +48,20 @@ The system SHALL apply a single static relative accuracy threshold (approximatel
 - **WHEN** the system matches the distance
 - **THEN** the result SHALL be marked inaccurate and the UI SHALL present it as approximate
 
-### Requirement: Complete dataset built at generation time, gap-filled via external sources
+### Requirement: Complete, curated dataset with calculated fills
 
-The dataset SHALL be complete at creation: seeded from the driving-distance inputs in issue #4, and filled out for uncovered distance bands by fetching external distance sources at generation time. The committed `src/backend/utils/cityPairs.ts` SHALL carry no verification field. When a city appears in only one source and a distance band is uncovered within that source, the curation SHALL supplement the dataset with calculated cross-source pairs to fill the gap. Every calculated pair SHALL be recorded in a generation-time verification report — distinct from the runtime dataset — listing the pair and the calculation method, so a human can double-check it before release. The verification flag SHALL exist only at generation time and SHALL NOT appear on the runtime dataset pairs.
+The dataset SHALL be complete at creation: seeded from the driving-distance inputs in issue #4, and filled out for uncovered distance bands during curation. The committed `src/backend/utils/cityPairs.ts` SHALL carry no verification field. When a city appears in only one source and a distance band is uncovered within that source, the curation SHALL supplement the dataset with calculated cross-source pairs to fill the gap. Every calculated pair SHALL be reviewed during curation before release. The verification flag SHALL exist only during curation and SHALL NOT appear on the runtime dataset.
 
 #### Scenario: Committed dataset has no verification field
-- **GIVEN** the generated `src/utils/cityPairs` module
-- **WHEN** any pair entry is inspected at runtime
-- **THEN** the pair SHALL carry only city A, city B, distance, and country codes — no verification flag
+- **GIVEN** the `src/backend/utils/cityPairs.ts` module
+- **WHEN** any city entry is inspected at runtime
+- **THEN** the city SHALL carry only name and country — no verification flag
 
-#### Scenario: Gap-filled pair is recorded in the generation-time report
-- **GIVEN** a distance band uncovered within the `europe` dataset during generation
-- **WHEN** a cross-dataset pair is fetched from an external source to fill the band
-- **THEN** the pair SHALL be added to the runtime dataset with the clean shape AND recorded in the generation-time verification report with its source and filled band
-- **AND** the report SHALL be reviewable by a human before release, separate from the runtime dataset
+#### Scenario: Calculated fill is reviewed during curation
+- **GIVEN** a distance band uncovered within a source during curation
+- **WHEN** a cross-source pair is calculated to fill the band
+- **THEN** the pair SHALL be reviewed before release
+- **AND** it SHALL be added to the runtime dataset with the clean shape (two cities + distance)
 
 ### Requirement: Comparison rendered in the total-distance hero card
 
