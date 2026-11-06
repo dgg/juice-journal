@@ -33,8 +33,8 @@ describe("TripRow", () => {
 		wind: { speed: 7, direction: 240 }
 	}
 
-	it("renders weather pill with all four data elements when weatherStart is provided", () => {
-		const trip = { ...baseTrip, weatherStart: weatherSnapshot }
+	it("renders weather pill with all four data elements when weather_start is provided", () => {
+		const trip = { ...baseTrip, weather_start: weatherSnapshot }
 		const html = String(<TripRow trip={trip} />)
 
 		expect(html).toContain("Weather")
@@ -49,7 +49,7 @@ describe("TripRow", () => {
 		expect(html).toContain('<small class="pill__unit"> m/s</small>')
 	})
 
-	it("does not render weather pill when weatherStart is null", () => {
+	it("does not render weather pill when weather_start is null", () => {
 		const html = String(<TripRow trip={baseTrip} />)
 
 		expect(html).not.toContain("Weather")
@@ -60,7 +60,7 @@ describe("TripRow", () => {
 	})
 
 	it("renders wind-from-sw class for direction 240", () => {
-		const trip = { ...baseTrip, weatherStart: weatherSnapshot }
+		const trip = { ...baseTrip, weather_start: weatherSnapshot }
 		const html = String(<TripRow trip={trip} />)
 
 		expect(html).toContain("icon-mouse-pointer-2")
@@ -69,7 +69,7 @@ describe("TripRow", () => {
 
 	it("omits wind arrow when wind.direction is null", () => {
 		const noDirWeather = { ...weatherSnapshot, wind: { speed: 7, direction: null } }
-		const trip = { ...baseTrip, weatherStart: noDirWeather }
+		const trip = { ...baseTrip, weather_start: noDirWeather }
 		const html = String(<TripRow trip={trip} />)
 
 		expect(html).not.toContain("icon-mouse-pointer-2")

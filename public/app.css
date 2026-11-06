@@ -251,6 +251,30 @@ small.badge {
 	font-size: 0.875rem;
 }
 
+.city-comparison {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	flex-wrap: wrap;
+	gap: 0.35rem;
+	margin-top: 0.35rem;
+	font-size: 0.8rem;
+	color: var(--pico-muted-color);
+}
+
+.city-comparison--approximate {
+	opacity: 0.85;
+}
+
+.city-comparison__city {
+	white-space: nowrap;
+}
+
+.city-comparison__leg {
+	opacity: 0.7;
+	letter-spacing: -0.05em;
+}
+
 .daypart-selector {
 	display: flex;
 	padding: 0;

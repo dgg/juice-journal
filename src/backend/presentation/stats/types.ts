@@ -1,6 +1,6 @@
 import * as z from "zod"
 import type { DateTime } from "luxon"
-import type { StatWithDelta } from "../types"
+import type { DistanceStat, StatWithDelta } from "../types"
 import type { Daypart } from "../../types"
 
 const PERIODS = ["year", "week", "month"] as const
@@ -39,7 +39,7 @@ export interface StatsView {
 	weekBoundsLabel: string | null
 	vehicle: { id: string; description: string } | null
 	stats: {
-		totalDistance: StatWithDelta
+		totalDistance: DistanceStat
 		totalTime: StatWithDelta
 		totalTimeHm: string | null
 		avgSpeed: StatWithDelta

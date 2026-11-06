@@ -2,10 +2,10 @@ import type { FC } from "hono/jsx"
 
 import { StatCard } from "../components/StatCard"
 
-import type { StatWithDelta } from "../../backend/presentation/types"
+import type { DistanceStat, StatWithDelta } from "../../backend/presentation/types"
 
 export interface StatsSummary {
-	totalDistance: StatWithDelta
+	totalDistance: DistanceStat
 	totalTime: StatWithDelta
 	totalTimeHm: string | null
 	avgSpeed: StatWithDelta
@@ -30,7 +30,8 @@ export const StatsSummaryGrid: FC<{ data: StatsSummary }> = ({ data }) => {
 						unit: "km",
 						delta: delta(data.totalDistance),
 						icon: "route",
-						period: data.period
+						period: data.period,
+						comparison: data.totalDistance.comparison
 					}}
 					hero
 				/>

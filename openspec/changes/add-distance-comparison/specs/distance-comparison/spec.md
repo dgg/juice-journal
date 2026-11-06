@@ -8,17 +8,17 @@ Translate an aggregate trip distance into a single relatable city-pair journey (
 
 ### Requirement: Two static city-pair datasets, no transcontinental pairs
 
-The system SHALL provide a static city-pair dataset, resident in source, split into exactly two named datasets: `europe` and `america`. Each pair entry SHALL carry city A, city B, the one-way driving distance between them in kilometers, and the ISO-3166 alpha-2 country code for each city. No pair entry SHALL carry a verification field — the runtime dataset is clean. No pair SHALL span both datasets (no transcontinental route). Matching SHALL run within a single dataset, never across datasets.
+The system SHALL provide a static city-pair dataset, resident in source, split into exactly two named datasets: `europe` and `america`. Each pair entry SHALL carry city A, city B, the one-way driving distance between them in kilometers, and the ISO-3166 alpha-2 country code for each city. No pair entry SHALL carry a verification field — the runtime dataset is clean. No pair SHALL span both datasets (no transcontinental route), so matching MAY consider all pairs from both datasets and the selected pair is always intra-continental.
 
 #### Scenario: Datasets are disjoint by continent
 - **GIVEN** the `europe` and `america` datasets
 - **WHEN** any pair is inspected
 - **THEN** both cities of every `europe` pair are European and both cities of every `america` pair are American
 
-#### Scenario: Matching never crosses datasets
-- **GIVEN** an aggregate distance and a selected dataset
+#### Scenario: No selected journey crosses continents
+- **GIVEN** an aggregate distance and the combined pair pool
 - **WHEN** the system selects the best city-pair journey
-- **THEN** the selected pair SHALL come from the selected dataset only
+- **THEN** the selected pair's two cities SHALL belong to the same dataset (never one of each)
 
 ### Requirement: Single-journey matching, one-way first
 
@@ -50,7 +50,7 @@ The system SHALL apply a single static relative accuracy threshold (approximatel
 
 ### Requirement: Complete dataset built at generation time, gap-filled via external sources
 
-The dataset SHALL be complete at creation: seeded from the driving-distance inputs in issue #4, and filled out for uncovered distance bands by fetching external distance sources at generation time. The committed `src/utils/cityPairs` SHALL carry no verification field. When a city appears in only one dataset and a distance band is uncovered within that dataset, the curation MAY supplement the dataset with cross-dataset pairs to fill the gap. Every gap-filled pair SHALL be recorded in a generation-time verification report — distinct from the runtime dataset — listing the pair, the external source it was taken from, and the band it fills, so a human can double-check it before release. The verification flag SHALL exist only at generation time and SHALL NOT appear on the runtime dataset pairs.
+The dataset SHALL be complete at creation: seeded from the driving-distance inputs in issue #4, and filled out for uncovered distance bands by fetching external distance sources at generation time. The committed `src/backend/utils/cityPairs.ts` SHALL carry no verification field. When a city appears in only one source and a distance band is uncovered within that source, the curation SHALL supplement the dataset with calculated cross-source pairs to fill the gap. Every calculated pair SHALL be recorded in a generation-time verification report — distinct from the runtime dataset — listing the pair and the calculation method, so a human can double-check it before release. The verification flag SHALL exist only at generation time and SHALL NOT appear on the runtime dataset pairs.
 
 #### Scenario: Committed dataset has no verification field
 - **GIVEN** the generated `src/utils/cityPairs` module

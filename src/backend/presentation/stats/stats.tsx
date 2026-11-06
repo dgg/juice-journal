@@ -18,6 +18,8 @@ import { GetEarliestYear } from "../../db/queries/trips/GetEarliestYear"
 
 import { displayTz, periodBoundsUtc, type UtcTimeRange } from "../../utils/dates"
 import { formatDurationHm } from "../../utils/format"
+import { matchCityPair } from "../../utils/matchCityPair"
+import { america, europe } from "../../utils/cityPairs"
 import type { Env } from "../../utils/logger"
 
 import { StatsPage } from "../../../frontend/pages/StatsPage"
@@ -50,6 +52,8 @@ type StrictSharedProperties<T, U> = {
 
 type TripOrAggregation = StrictSharedProperties<StatTrip, BucketedStats> &
 	Partial<Pick<StatTrip, "daypart">>
+
+const cityPairPool = [...europe, ...america]
 
 const loadTripsOrAggregations = async (
 	period: Period,
@@ -122,7 +126,7 @@ const computeStatsView = async (params: {
 			weekBoundsLabel,
 			vehicle: null,
 			stats: {
-				totalDistance: { value: null, prev: null },
+				totalDistance: { value: null, prev: null, comparison: null },
 				totalTime: { value: null, prev: null },
 				totalTimeHm: null,
 				avgSpeed: { value: null, prev: null },
@@ -223,7 +227,11 @@ const computeStatsView = async (params: {
 		stats: {
 			totalDistance: {
 				value: currentStats.totalDistance,
-				prev: prevStats.totalDistance
+				prev: prevStats.totalDistance,
+				comparison:
+					hasTrips && currentStats.totalDistance !== null
+						? matchCityPair(currentStats.totalDistance, cityPairPool)
+						: null
 			},
 			totalTime: {
 				value: currentStats.totalDuration,
