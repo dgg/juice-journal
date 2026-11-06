@@ -2,7 +2,7 @@ import type { FC } from "hono/jsx"
 import { formatNumber } from "../format"
 import { Delta } from "./Delta"
 
-import type { CityPairMatch } from "../../backend/utils/matchCityPair"
+import type { CityPairMatch } from "../../backend/utils/citySet"
 
 interface Stat {
 	label: string
@@ -16,19 +16,9 @@ interface Stat {
 	comparison?: CityPairMatch | null
 }
 
-const countryFlag = (code: string): string =>
-	/^[A-Za-z]{2}$/.test(code)
-		? code
-				.toUpperCase()
-				.replace(
-					/./g,
-					(c) => String.fromCodePoint(0x1f1e6 + c.charCodeAt(0) - 65)
-				)
-		: ""
-
 const CityComparison: FC<{ match: CityPairMatch }> = ({ match }) => {
 	const leg = match.mode === "oneway" ? "──▶" : "◀──▶"
-	const accessible = `${match.cityA} to ${match.cityB}${match.mode === "round" ? " and back" : ""}, about ${match.approximateDistanceKm} kilometers`
+	const accessible = `${match.cityA.name} to ${match.cityB.name}${match.mode === "round" ? " and back" : ""}, about ${match.approximateDistanceKm} kilometers`
 	return (
 		<p
 			class={`city-comparison${match.inaccurate ? " city-comparison--approximate" : ""}`}
@@ -36,15 +26,15 @@ const CityComparison: FC<{ match: CityPairMatch }> = ({ match }) => {
 		>
 			{match.inaccurate ? <span aria-hidden="true">≈ </span> : null}
 			<span class="city-comparison__city">
-				<span aria-hidden="true">{countryFlag(match.countryA)}</span>{" "}
-				{match.cityA}
+				<span aria-hidden="true">{match.cityA.flag()}</span>{" "}
+				{match.cityA.name}
 			</span>
 			<span class="city-comparison__leg" aria-hidden="true">
 				{leg}
 			</span>
 			<span class="city-comparison__city">
-				{match.cityB}{" "}
-				<span aria-hidden="true">{countryFlag(match.countryB)}</span>
+				{match.cityB.name}{" "}
+				<span aria-hidden="true">{match.cityB.flag()}</span>
 			</span>
 		</p>
 	)
