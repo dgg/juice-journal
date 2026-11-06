@@ -20,7 +20,7 @@ The stats page renders a `totalDistance` hero card via `StatsSummaryGrid` → `S
 ## Decisions
 
 ### D1: Static, code-resident dataset (not a database table)
-**Choice:** `src/utils/cityPairs` — a typed TS module exporting `europe` and `america` arrays of `{ a, b, distanceKm, countryA, countryB }` (clean: no verification field on the runtime data), plus a pure `matchCityPair(D, dataset)` function. The dataset is complete and clean at commit time; it is built by a generation step (see D5), not hand-edited per pair.
+**Choice:** `src/backend/utils/cityPairs.ts` — a generated typed TS module exporting `europe` and `america` arrays of `{ a, b, distanceKm, countryA, countryB }` (clean: no verification field on the runtime data), plus a pure `matchCityPair(D, pairs)` function in `src/backend/utils/matchCityPair.ts`. The dataset is complete and clean at commit time; it is built by the generation step `scripts/city-pairs/generate.ts` (see D5), not hand-edited per pair.
 **Alternatives considered:**
 - *DB table + migration + seed, proximity search in SQL.* Moves the nearest-neighbor scan into the DB but leaves the one-way-first / round-trip-fallback / threshold / inaccurate-flag logic in app code anyway, because those are multi-step conditional rules, not a pure `ORDER BY abs(d - D)`. Adds a schema change (human-review gated per AGENTS.md) and an extra query in the stats hot path, for a dataset of tens of pairs that scans sub-millisecond in memory. Rejected.
 - *External JSON file loaded at runtime.* Same data, worse type safety and an extra I/O path. Rejected.
@@ -44,16 +44,16 @@ The stats page renders a `totalDistance` hero card via `StatsSummaryGrid` → `S
 - *Suppress when over threshold.* Rejected by the user: "closest is better than nothing"; surface it as approximate instead.
 
 ### D5: Complete dataset built at generation time; gap-fill recorded in a generation-time report
-**Choice:** The dataset is built by a generation step, not hand-edited per pair:
-1. Seed pairs from the driving-distance inputs in issue #4 (the linked PDFs / distance tables).
-2. For every uncovered distance band within a dataset, fetch an external distance source to produce a cross-dataset fill pair.
-3. Emit a **generation-time verification report** — a file alongside the generation step (not in `src/utils/`, not shipped to runtime) — listing each gap-filled pair, the external source it was taken from, and the band it fills, for a human to double-check before release.
-4. Commit the clean `src/utils/cityPairs` (no verification field on any pair).
+**Choice:** The dataset is built by a generation step (`scripts/city-pairs/generate.ts`), not hand-edited per pair:
+1. Seed pairs from the driving-distance inputs in issue #4: the Engineering ToolBox matrix + the EuroDrive form (EuroDrive-only cities) for `europe`, and the Mapcrow table for `america`.
+2. For every EuroDrive-only city ↔ toolbox-city pair (uncovered by either matrix), compute the distance by haversine from geocoded coordinates.
+3. Emit a **generation-time verification report** (`scripts/city-pairs/VERIFICATION.md` — beside the generation step, not in `src/`, not shipped to runtime) listing each calculated pair, the method, and the cities, for a human to double-check before release.
+4. Commit the clean `src/backend/utils/cityPairs.ts` (no verification field on any pair).
 
 The matcher treats all pairs identically — the report is a curation/review artifact, not a runtime behavior. The verification flag never reaches the runtime dataset.
 
 **Alternatives considered:**
-- *Verification flag on each gap-filled pair in `src/utils/cityPairs`.* Pollutes the runtime data with a curation concern; every pair then carries an unused-at-runtime field. Rejected by the user.
+- *Verification flag on each calculated pair in `src/backend/utils/cityPairs.ts`.* Pollutes the runtime data with a curation concern; every pair then carries an unused-at-runtime field. Rejected by the user.
 - *No gap-fill at all.* Leaves uncovered bands (e.g. 1500–2500 km) producing only `inaccurate` matches on real monthly/yearly totals. Rejected — coverage should be continuous; the report is how the human keeps it honest.
 
 **Rationale:** keeps coverage continuous and the runtime data clean, while making human review of external-source fills explicit and auditable.
@@ -82,7 +82,7 @@ The matcher treats all pairs identically — the report is a curation/review art
 
 ## Migration Plan
 
-1. Add `src/utils/cityPairs` (datasets + `matchCityPair`) with unit tests.
+1. Generate `src/backend/utils/cityPairs.ts` via `scripts/city-pairs/generate.ts` (datasets + `matchCityPair` util) with unit tests.
 2. Extend the `StatsView` `totalDistance` view field with the match result (`{ journey, inaccurate }` or `null`).
 3. Compute the match inside `computeStatsView` when `currentStats.totalDistance` is non-null and the period has trips; pass `null` otherwise.
 4. Render the sub-line in `StatCard` for hero distance cards only; add the `app.css` treatment.
