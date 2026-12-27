@@ -18,7 +18,7 @@ import { GetEarliestYear } from "../../db/queries/trips/GetEarliestYear"
 
 import { displayTz, periodBoundsUtc, type UtcTimeRange } from "../../utils/dates"
 import { formatDurationHm } from "../../utils/format"
-import { citySet } from "../../utils/citySet"
+import { CityPairs } from "./relatable/CityPairs"
 import type { Env } from "../../utils/logger"
 
 import { StatsPage } from "../../../frontend/pages/StatsPage"
@@ -227,7 +227,7 @@ const computeStatsView = async (params: {
 				prev: prevStats.totalDistance,
 				comparison:
 					hasTrips && currentStats.totalDistance !== null
-						? citySet.search(currentStats.totalDistance)
+						? CityPairs.search(currentStats.totalDistance)
 						: null
 			},
 			totalTime: {

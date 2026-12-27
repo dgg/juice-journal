@@ -1,4 +1,4 @@
-import type { CityPairMatch } from "../utils/citySet"
+import type { RelatableTrip } from "./stats/relatable/CitySet"
 
 export interface StatWithDelta {
 	value: number | null
@@ -6,5 +6,5 @@ export interface StatWithDelta {
 }
 
 export interface DistanceStat extends StatWithDelta {
-	comparison?: CityPairMatch | null
+	comparison?: RelatableTrip | null
 }
