@@ -2,7 +2,7 @@ import type { FC } from "hono/jsx"
 import { formatNumber } from "../format"
 import { Delta } from "./Delta"
 
-import type { CityPairMatch } from "../../backend/utils/citySet"
+import type { RelatableTrip } from "../../backend/presentation/stats/relatable/CitySet"
 
 interface Stat {
 	label: string
@@ -13,12 +13,12 @@ interface Stat {
 	displayValue?: string | null
 	icon?: string
 	period?: "week" | "month" | "year"
-	comparison?: CityPairMatch | null
+	comparison?: RelatableTrip | null
 }
 
-const CityComparison: FC<{ match: CityPairMatch }> = ({ match }) => {
-	const leg = match.mode === "oneway" ? "──▶" : "◀──▶"
-	const accessible = `${match.cityA.name} to ${match.cityB.name}${match.mode === "round" ? " and back" : ""}, about ${match.approximateDistanceKm} kilometers`
+const CityComparison: FC<{ match: RelatableTrip }> = ({ match }) => {
+	const leg = match.isReturn ? "◀──▶" : "──▶"
+	const accessible = `${match.from.name} to ${match.to.name}${match.isReturn ? " and back" : ""}, about ${match.distance} kilometers`
 	return (
 		<p
 			class={`city-comparison${match.inaccurate ? " city-comparison--approximate" : ""}`}
@@ -26,15 +26,15 @@ const CityComparison: FC<{ match: CityPairMatch }> = ({ match }) => {
 		>
 			{match.inaccurate ? <span aria-hidden="true">≈ </span> : null}
 			<span class="city-comparison__city">
-				<span aria-hidden="true">{match.cityA.flag()}</span>{" "}
-				{match.cityA.name}
+				<span aria-hidden="true">{match.from.flag}</span>{" "}
+				{match.from.name}
 			</span>
 			<span class="city-comparison__leg" aria-hidden="true">
 				{leg}
 			</span>
 			<span class="city-comparison__city">
-				{match.cityB.name}{" "}
-				<span aria-hidden="true">{match.cityB.flag()}</span>
+				{match.to.name}{" "}
+				<span aria-hidden="true">{match.to.flag}</span>
 			</span>
 		</p>
 	)
