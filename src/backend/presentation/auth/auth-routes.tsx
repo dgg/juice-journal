@@ -78,7 +78,7 @@ export const authRoutes = new Hono<AuthEnv>()
 	})
 	.get(
 		"/google/callback",
-		//zValidator("query", callbackQuerySchema),
+		zValidator("query", callbackQuerySchema),
 		zValidator("cookie", callbackCookiesSchema),
 		validator("cookie", (v, c) => {
 			const cookies = v as CallbackCookies
